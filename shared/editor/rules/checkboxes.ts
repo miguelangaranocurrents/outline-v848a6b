@@ -34,6 +34,14 @@ function isListClose(token: Token): boolean {
   );
 }
 
+function isListOpenOrConverted(token: Token): boolean {
+  return isListOpen(token) || token.type === "checkbox_list_open";
+}
+
+function isListCloseOrConverted(token: Token): boolean {
+  return isListClose(token) || token.type === "checkbox_list_close";
+}
+
 function looksLikeChecklist(tokens: Token[], index: number) {
   return (
     isInline(tokens[index]) &&
@@ -75,16 +83,30 @@ export default function markdownItCheckbox(md: MarkdownIt): void {
 
         // convert the enclosing list tokens, which may not be adjacent when
         // the checkbox item is preceded by plain items or contains nested lists.
+        // The nearest list token at the item's level is its own list. It may
+        // already have been converted by a later checkbox item in the same
+        // list, so match converted types too and stop there, rather than
+        // walking on to a neighbouring list and converting that instead.
         const listLevel = tokens[i - 2].level - 1;
         for (let k = i - 3; k >= 0; k--) {
-          if (tokens[k].level === listLevel && isListOpen(tokens[k])) {
-            tokens[k].type = "checkbox_list_open";
+          if (
+            tokens[k].level === listLevel &&
+            isListOpenOrConverted(tokens[k])
+          ) {
+            if (isListOpen(tokens[k])) {
+              tokens[k].type = "checkbox_list_open";
+            }
             break;
           }
         }
         for (let k = i + 1; k < tokens.length; k++) {
-          if (tokens[k].level === listLevel && isListClose(tokens[k])) {
-            tokens[k].type = "checkbox_list_close";
+          if (
+            tokens[k].level === listLevel &&
+            isListCloseOrConverted(tokens[k])
+          ) {
+            if (isListClose(tokens[k])) {
+              tokens[k].type = "checkbox_list_close";
+            }
             break;
           }
         }
